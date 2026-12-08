@@ -17,13 +17,24 @@ function isStylingEngine(value: string): value is StylingEngine {
  * Cycles stylesheet → unistyles → uniwind, running stress for each.
  */
 export function useAutoBench(opts?: { defaultMaxUpdates?: number }) {
-  const params = useLocalSearchParams<{ auto?: string; maxUpdates?: string; engine?: string }>();
+  const params = useLocalSearchParams<{
+    auto?: string;
+    maxUpdates?: string;
+    engine?: string;
+    single?: string;
+    runId?: string;
+  }>();
   const { engine, setEngine } = useStylingEngine();
   const auto = params.auto === '1' || params.auto === 'true';
-  const maxUpdates = Number(params.maxUpdates) || opts?.defaultMaxUpdates || 100;
+  const requestedUpdates = Number(params.maxUpdates);
+  const maxUpdates =
+    Number.isSafeInteger(requestedUpdates) && requestedUpdates > 0
+      ? requestedUpdates
+      : (opts?.defaultMaxUpdates ?? 100);
   const [stressEnabled, setStressEnabled] = useState(false);
   const queueRef = useRef<StylingEngine[]>([]);
   const completedForEngineRef = useRef<StylingEngine | null>(null);
+  const restartRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -34,11 +45,18 @@ export function useAutoBench(opts?: { defaultMaxUpdates?: number }) {
       typeof params.engine === 'string' && isStylingEngine(params.engine)
         ? params.engine
         : 'stylesheet';
-    queueRef.current = ENGINES.filter((e) => e !== startEngine);
+    queueRef.current = params.single === '1' ? [] : ENGINES.filter((e) => e !== startEngine);
     completedForEngineRef.current = null;
     setEngine(startEngine);
     setStressEnabled(true);
-  }, [auto, params.engine, setEngine]);
+  }, [auto, params.engine, params.single, setEngine]);
+
+  useEffect(
+    () => () => {
+      if (restartRef.current !== null) clearTimeout(restartRef.current);
+    },
+    [],
+  );
 
   const onStressComplete = useCallback(() => {
     if (!auto) return;
@@ -49,7 +67,9 @@ export function useAutoBench(opts?: { defaultMaxUpdates?: number }) {
     if (remaining.length === 0) {
       setStressEnabled(false);
       // oxlint-disable-next-line no-console -- logcat scrape for CI benchmarks
-      console.log('BENCHMARK_REPORT {"phase":"suite-complete"}');
+      console.log(
+        `BENCHMARK_REPORT ${JSON.stringify({ phase: 'suite-complete', runId: params.runId })}`,
+      );
       return;
     }
 
@@ -58,14 +78,15 @@ export function useAutoBench(opts?: { defaultMaxUpdates?: number }) {
     setStressEnabled(false);
     setEngine(next);
     // Restart stress after engine switch commits.
-    setTimeout(() => {
+    restartRef.current = setTimeout(() => {
       completedForEngineRef.current = null;
       setStressEnabled(true);
     }, 250);
-  }, [auto, engine, setEngine]);
+  }, [auto, engine, params.runId, setEngine]);
 
   return {
     auto,
+    runId: params.runId,
     maxUpdates,
     stressEnabled,
     setStressEnabled,

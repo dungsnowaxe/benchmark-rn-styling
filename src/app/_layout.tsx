@@ -11,6 +11,7 @@ export default function RootLayout() {
       <AnimationEngineProvider>
         <Stack
           screenOptions={{
+            headerTransparent: false,
             headerTitleStyle: { fontWeight: '600' },
           }}
         >

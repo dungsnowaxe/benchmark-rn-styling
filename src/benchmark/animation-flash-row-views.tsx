@@ -68,7 +68,7 @@ const DARK: Palette = {
   flashText: '#f9fafb',
 };
 
-function paletteFor(scheme: ColorSchemeName): Palette {
+function paletteFor(scheme: ColorSchemeName | null): Palette {
   return scheme === 'dark' ? DARK : LIGHT;
 }
 

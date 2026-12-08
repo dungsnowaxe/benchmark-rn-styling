@@ -2,7 +2,11 @@ import { Link } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { EngineRadioGroup } from '../components/engine-radio-group';
+import { useStylingEngine } from '../context/styling-engine-context';
+
 export default function HomeScreen() {
+  const { engine, setEngine } = useStylingEngine();
   return (
     <ScrollView className="flex-1 bg-white dark:bg-black">
       <View className="gap-4 px-6 py-10">
@@ -12,6 +16,8 @@ export default function HomeScreen() {
           Use the radio group on each screen to switch engines; render times are approximate (same
           device/session).
         </Text>
+
+        <EngineRadioGroup value={engine} onChange={setEngine} />
 
         <Link href="/static-benchmark" asChild>
           <Pressable className="rounded-xl bg-blue-600 px-4 py-3 active:opacity-90">
@@ -27,6 +33,10 @@ export default function HomeScreen() {
               Realtime list benchmark
             </Text>
           </Pressable>
+        </Link>
+
+        <Link href={{ pathname: '/realtime-benchmark', params: { replay: '1' } }}>
+          <Text className="text-blue-600 dark:text-blue-400">Realtime scroll replay</Text>
         </Link>
 
         <Link href="/realtime-flash-benchmark" asChild>

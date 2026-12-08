@@ -1,23 +1,24 @@
-import { useCallback, useMemo, useRef } from 'react';
-import { FlatList, Text, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+
+import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { LiveRowRN, LiveRowUniwind, LiveRowUnistyles } from '../benchmark/realtime-row-views';
 import { EngineRadioGroup } from '../components/engine-radio-group';
 import { RenderTimeLabel } from '../components/render-time-label';
-import { useStylingEngine } from '../context/styling-engine-context';
 import type { LiveRow } from '../data/live-rows';
+import { useBenchmarkScroll } from '../hooks/use-benchmark-scroll';
 import { useBinanceBtcTicker } from '../hooks/use-binance-btc-ticker';
-import { useMockLiveRows } from '../hooks/use-mock-live-rows';
-import { useRenderMeasurement } from '../hooks/use-render-measurement';
+import { useRealtimeBenchmark } from '../hooks/use-realtime-benchmark';
 
 export default function RealtimeBenchmarkScreen() {
-  const { engine, setEngine } = useStylingEngine();
-  const tickMeasureRef = useRef<(() => void) | undefined>(undefined);
-  const { tick, rows } = useMockLiveRows(40, 280, () => tickMeasureRef.current?.());
-  const { lastMs, markStart } = useRenderMeasurement(engine, tick);
-  tickMeasureRef.current = markStart;
-
-  const { status, btcPrice } = useBinanceBtcTicker(true);
+  const { replay } = useLocalSearchParams<{ replay?: string }>();
+  const { listRef, scrolling, startScroll } = useBenchmarkScroll<LiveRow>();
+  const { auto, engine, setEngine, rows, lastMs, markStart } = useRealtimeBenchmark(
+    'realtime',
+    replay !== '1' || scrolling,
+  );
+  const { status, btcPrice } = useBinanceBtcTicker(!auto && replay !== '1');
 
   const rowsDisplay = useMemo(() => {
     if (btcPrice == null || rows.length === 0) return rows;
@@ -61,8 +62,14 @@ export default function RealtimeBenchmarkScreen() {
           }}
         />
         <RenderTimeLabel lastMs={lastMs} />
+        {replay === '1' && (
+          <Pressable disabled={scrolling} onPress={startScroll} className="py-2">
+            <Text className="text-blue-600 dark:text-blue-400">Run fixed scroll</Text>
+          </Pressable>
+        )}
       </View>
       <FlatList
+        ref={listRef}
         data={rowsDisplay}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}

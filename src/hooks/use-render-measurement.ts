@@ -9,12 +9,13 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
  * re-measures; it accepts any axis label (a `StylingEngine`, an
  * `AnimationEngine`, …) rather than being tied to the styling enum.
  */
-export function useRenderMeasurement(engine: string, tick?: number) {
+export function useRenderMeasurement(engine: string, tick?: number, updateStartedAt?: number) {
   const [lastMs, setLastMs] = useState<number | null>(null);
+  const [measuredUpdate, setMeasuredUpdate] = useState<number>();
   const startRef = useRef<number | null>(null);
   const mountStartRef = useRef<number | null>(null);
 
-  if (mountStartRef.current === null) {
+  if (lastMs === null && mountStartRef.current === null) {
     mountStartRef.current = performance.now();
   }
 
@@ -32,11 +33,12 @@ export function useRenderMeasurement(engine: string, tick?: number) {
   }, []);
 
   useLayoutEffect(() => {
-    if (startRef.current === null) return;
-    const t0 = startRef.current;
+    const t0 = startRef.current ?? updateStartedAt;
+    if (t0 == null) return;
     startRef.current = null;
     setLastMs(performance.now() - t0);
-  }, [engine, tick]);
+    setMeasuredUpdate(updateStartedAt);
+  }, [engine, tick, updateStartedAt]);
 
-  return { lastMs, markStart };
+  return { lastMs, markStart, measuredUpdate };
 }

@@ -1,0 +1,7 @@
+scenario,iteration,engine,device,android,api,app_surface_frames,late_present,app_deadline_missed,surfaceflinger_cpu_deadline_missed,app_frame_span_seconds,trace_sha256
+realtime-scroll,1,stylesheet,Medium_Phone,15,35,92,90,62,50,5.630000,b6068f7303f43e826d9eb36c9e9af30ae0917b191b5058a2f852bcdbcac86555
+realtime-scroll,2,stylesheet,Medium_Phone,15,35,98,97,57,41,6.801000,d0c9bac28475448ae88a3e77e3ae961006431eede41b6d6f6025e06fcdf956bc
+realtime-scroll,3,stylesheet,Medium_Phone,15,35,89,86,60,43,5.713000,9d38683790b4193954610c90e8011ff2044cfa0d290ab79bb5f78edec04acea3
+static-opening,1,stylesheet,Medium_Phone,15,35,10,10,10,10,1.048000,fbffc88b4b94b7125c9bfab33c95462a20f149b23feccd9da093b825216dec7f
+static-scroll,1,stylesheet,Medium_Phone,15,35,95,90,49,38,7.337000,933ce8983a41cd080bb25cfc5bc087992681cff952b68fd8bdf82b80cb768a1d
+theme-switch,1,stylesheet,Medium_Phone,15,35,1,1,1,0,0.099000,8683fdd02b77a66880dcac8b08231306877390e6ca6ee28ce65b6c2577271c46

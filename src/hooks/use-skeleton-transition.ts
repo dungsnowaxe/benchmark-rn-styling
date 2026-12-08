@@ -1,61 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import type { SkeletonRow } from '../data/skeleton-rows';
 import { cycleSkeletonTransitions, makeSkeletonRows } from '../data/skeleton-rows';
+import { useStressWorkload } from './use-stress-workload';
 
-interface UseSkeletonTransitionConfig {
+interface Config {
   rowCount: number;
   updateInterval: number;
   updatePercentage: number;
   enabled: boolean;
+  engine: string;
   maxUpdates?: number;
 }
 
-export function useSkeletonTransition(config: UseSkeletonTransitionConfig) {
-  const { rowCount, updateInterval, updatePercentage, enabled, maxUpdates = 1000 } = config;
+export function useSkeletonTransition(config: Config) {
+  const { rowCount, updateInterval, updatePercentage, enabled, engine, maxUpdates = 1000 } = config;
+  const initialRows = useMemo(() => makeSkeletonRows(rowCount), [rowCount]);
+  const updateRows = useCallback(
+    (rows: ReturnType<typeof makeSkeletonRows>, tick: number) =>
+      cycleSkeletonTransitions(rows, updatePercentage, tick),
+    [updatePercentage],
+  );
+  const { rows, updateCount, startedAt } = useStressWorkload(
+    initialRows,
+    updateRows,
+    engine,
+    enabled,
+    updateInterval,
+    maxUpdates,
+  );
 
-  const [rows, setRows] = useState<SkeletonRow[]>(() => makeSkeletonRows(rowCount));
-  const [updateCount, setUpdatesCount] = useState(0);
-  const seedRef = useRef(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    setRows(makeSkeletonRows(rowCount));
-    setUpdatesCount(0);
-    seedRef.current = 0;
-  }, [rowCount]);
-
-  useEffect(() => {
-    if (!enabled) {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      return;
-    }
-
-    setUpdatesCount(0);
-    seedRef.current = 0;
-
-    intervalRef.current = setInterval(() => {
-      seedRef.current++;
-      setRows((prev) => cycleSkeletonTransitions(prev, updatePercentage, seedRef.current));
-      setUpdatesCount((c) => {
-        const next = c + 1;
-        if (next >= maxUpdates && intervalRef.current) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
-        }
-        return next;
-      });
-    }, updateInterval);
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
-    };
-  }, [enabled, updateInterval, updatePercentage, maxUpdates]);
-
-  return { rows, updateCount, maxUpdates };
+  return { rows, updateCount, startedAt, maxUpdates };
 }

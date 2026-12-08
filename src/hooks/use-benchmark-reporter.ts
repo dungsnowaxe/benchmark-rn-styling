@@ -4,6 +4,7 @@ import type { StylingEngine } from '../context/styling-engine-context';
 
 type BenchmarkReport = {
   benchmark: string;
+  runId?: string;
   engine: StylingEngine;
   /**
    * Optional second axis for benchmarks that hold the styling engine constant

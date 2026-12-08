@@ -28,7 +28,7 @@ const lightTheme = {
   gap: (n: number) => n * 4,
 };
 
-const darkTheme = {
+export const darkTheme = {
   colors: {
     background: '#000000',
     surface: '#0f172a',

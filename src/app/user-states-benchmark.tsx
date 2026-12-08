@@ -40,7 +40,7 @@ const MetricsDisplay = memo(function MetricsDisplay({
       <RenderTimeLabel lastMs={lastMs} />
       <View className="flex-row items-center justify-between">
         <Text className="text-xs text-gray-600 dark:text-gray-300">
-          FPS: {fps} | Drops: {dropsPerMinute}/min
+          JS FPS: {fps} | JS gaps: {dropsPerMinute}/min
         </Text>
         <Pressable
           onPress={onToggleStress}
@@ -62,21 +62,36 @@ const MetricsDisplay = memo(function MetricsDisplay({
 });
 
 export default function UserStatesBenchmarkScreen() {
-  const { auto, maxUpdates, stressEnabled, setStressEnabled, engine, setEngine, onStressComplete } =
-    useAutoBench({ defaultMaxUpdates: 100 });
+  const {
+    auto,
+    runId,
+    maxUpdates,
+    stressEnabled,
+    setStressEnabled,
+    engine,
+    setEngine,
+    onStressComplete,
+  } = useAutoBench({ defaultMaxUpdates: 100 });
 
-  const { rows, updateCount } = useUserStatesToggle({
+  const { rows, updateCount, startedAt } = useUserStatesToggle({
     rowCount: 100,
     updateInterval: 200,
     updatePercentage: 0.2,
     enabled: stressEnabled,
+    engine,
     maxUpdates,
   });
 
-  const { lastMs, markStart } = useRenderMeasurement(engine, updateCount);
+  const { lastMs, markStart, measuredUpdate } = useRenderMeasurement(
+    engine,
+    updateCount,
+    startedAt,
+  );
   const { fps, dropsPerMinute } = useFrameRateMonitor(stressEnabled);
 
   useBenchmarkReporter({
+    runId,
+    enabled: startedAt === measuredUpdate,
     benchmark: 'user-states',
     engine,
     lastMs,
@@ -88,10 +103,10 @@ export default function UserStatesBenchmarkScreen() {
   });
 
   useEffect(() => {
-    if (auto && updateCount >= maxUpdates && maxUpdates > 0) {
+    if (auto && stressEnabled && updateCount >= maxUpdates && startedAt === measuredUpdate) {
       onStressComplete();
     }
-  }, [auto, updateCount, maxUpdates, onStressComplete]);
+  }, [auto, stressEnabled, updateCount, maxUpdates, startedAt, measuredUpdate, onStressComplete]);
 
   const renderItem = useCallback(
     ({ item }: { item: UserStateRow }) => {
@@ -123,7 +138,6 @@ export default function UserStatesBenchmarkScreen() {
         maxUpdates={maxUpdates}
         stressEnabled={stressEnabled}
         onToggleStress={() => {
-          markStart();
           setStressEnabled((v) => !v);
         }}
       />

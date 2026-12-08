@@ -21,7 +21,7 @@ const rnDark = {
   flashText: '#f9fafb',
 };
 
-function flashTextStyle(dir: Direction | null, scheme: ColorSchemeName) {
+function flashTextStyle(dir: Direction | null, scheme: ColorSchemeName | null) {
   if (dir === null) return undefined;
   const pal = scheme === 'dark' ? rnDark : rnLight;
   return { color: pal.flashText };

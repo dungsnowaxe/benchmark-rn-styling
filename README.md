@@ -7,15 +7,15 @@ This app renders the same lists with three styling engines so you can compare th
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/React%20Native-0.86.3-blue?logo=react" alt="React Native 0.86.3" />
-  <img src="https://img.shields.io/badge/Expo%20SDK-57-black?logo=expo" alt="Expo SDK 57" />
+  <img src="https://img.shields.io/badge/React%20Native-0.88.1-blue?logo=react" alt="React Native 0.88.1" />
+  <img src="https://img.shields.io/badge/Expo%20SDK-58-black?logo=expo" alt="Expo SDK 58" />
   <img src="https://img.shields.io/badge/TypeScript-6.0-blue?logo=typescript" alt="TypeScript 6.0" />
   <img src="https://img.shields.io/badge/iOS%20and%20Android-Supported-green" alt="iOS and Android" />
 </p>
 
 ## Why this exists
 
-A styling API and a long updating list answer different questions. This app runs one UI through React Native `StyleSheet`, [react-native-unistyles](https://www.unistyl.es/) v3, and [Uniwind](https://uniwind.dev/). You switch engines with the radio group on each screen. The screen shows render time for that session. Four screens also show frames per second and frame drops while stress mode is on.
+A styling API and a long updating list answer different questions. This app runs one UI through React Native `StyleSheet`, [react-native-unistyles](https://www.unistyl.es/) v3, and [Uniwind](https://uniwind.dev/). You switch engines with the radio group on each screen. The screen shows render time for that session. Four screens also show JavaScript callback rates and gaps while stress mode is on.
 
 The animation engine screen is a separate comparison. It keeps `StyleSheet` and switches the flash implementation between [react-native-ease](https://github.com/AppAndFlow/react-native-ease) and [react-native-reanimated](https://docs.swmansion.com/react-native-reanimated/).
 
@@ -27,7 +27,7 @@ The animation engine screen is a separate comparison. It keeps `StyleSheet` and 
 
 ## Latest report
 
-Two different measurements are recorded below. They are not the same run.
+The headless JavaScript microbenchmark and the SDK 58 Release emulator runs measure different parts of the app.
 
 ### JS style microbench
 
@@ -49,33 +49,74 @@ Run 1 is the high end for the object merge (24.16 ms) and the string join (42.81
 bun scripts/microbench-styles.ts
 ```
 
-### On-device frame rate
+### On-device measurements
 
-The 2026-09-24 run collected no styling-engine frame rate. That machine had no `adb` binary, no emulator binary, and `ANDROID_HOME` was unset.
+See [the measurement protocol](docs/benchmark-protocol.md) for Release runs on physical devices. There is no SDK 58 physical-device dataset in this repository yet.
 
-`scripts/collect-android-benchmarks.sh` needs a connected device and a release APK. It opens five screens and writes `BENCHMARK_REPORT` JSON lines to a file. The screens are `static-benchmark`, `user-states-benchmark`, `form-validation-benchmark`, `list-item-states-benchmark`, and `skeleton-transition-benchmark`. Each stress screen cycles StyleSheet, then Unistyles, then Uniwind. `realtime-benchmark`, `realtime-flash-benchmark`, and `animation-engine-benchmark` are not in the script.
+#### Android FrameTimeline pilot, 2026-12-08
 
-The static screen reporter writes `fps` 60 and `dropsPerMinute` 0 as constants. Those two fields are not a measurement.
+Argent drove the Release app using StyleSheet on the `Medium_Phone` Android 15 emulator. The counts cover distinct app surface frames within each short Perfetto recording. FrameTimeline deadline categories can overlap.
 
-The animation engine numbers later in this file come from a separate iPhone 17 simulator Release run recorded on `main`. This README keeps those figures. It does not re-measure them.
+| Scenario | Run | App frames | Late Present | App Deadline Missed | SurfaceFlinger CPU Deadline Missed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Realtime scroll | 1 | 92 | 90 | 62 | 50 |
+| Realtime scroll | 2 | 98 | 97 | 57 | 41 |
+| Realtime scroll | 3 | 89 | 86 | 60 | 43 |
+| Static opening | 1 | 10 | 10 | 10 | 10 |
+| Static scroll | 1 | 95 | 90 | 49 | 38 |
+| Theme switch | 1 | 1 | 1 | 1 | 0 |
 
-## Collect on-device frame rate
+The same-engine realtime scroll produced 96.6–99.0% late presentations across three takes. This baseline is close to the ceiling of the metric, so these traces do not support a smoothness ranking on this emulator. The opening and theme traces count frames in the recording. Identifying the first frame containing the expected content still requires synchronization with visual evidence.
 
-Install a release build on a device or emulator. Then run the collector.
+[Realtime scroll flow](docs/benchmark-results/realtime-scroll-stylesheet.yaml) · [Static opening, scroll and theme flow](docs/benchmark-results/static-opening-scroll-theme.yaml) · [Pilot counts and trace checksums](docs/benchmark-results/realtime-scroll-android-pilot.csv)
+
+Both flows replayed successfully on Android. Argent reported minor screen movement during two readiness waits in the static flow. Those waits are UI checks and their elapsed times are excluded from the results.
+
+On the iPhone 18 Pro Simulator running iOS 27.2, Argent also captured the same realtime scroll with the Instruments Animation Hitches template. The export included CPU and hang tables. It exposed no Frame Lifetimes table, so this pilot contributes no iOS frame-timing results.
+
+<!-- emulator-js-results:start -->
+#### SDK 58 Android emulator, 2026-12-08
+
+Android 15 / API 35 on the `Medium_Phone` arm64 emulator, with a Release APK on the same macOS host. Each run applied 20 input updates. Each scenario had one warm-up per engine followed by all six engine orders. Each cell is the median and observed range (minimum to maximum) of the six **last-update-to-React-layout-effect** samples, in milliseconds. These timings describe the JavaScript update path on this emulator.
+
+| Scenario | StyleSheet | Unistyles | Uniwind |
+| --- | ---: | ---: | ---: |
+| Realtime data | 67.6 (42.6–176.9) | 74.3 (42.3–161.1) | 69.9 (40.9–142.4) |
+| Realtime flash | 194.1 (155.3–264.5) | 279.3 (183.9–384.7) | 203.2 (151.9–266.7) |
+| User states | 20.1 (14.0–25.0) | 32.1 (17.3–40.1) | 17.4 (13.7–29.1) |
+| Form validation | 32.3 (14.5–92.2) | 39.6 (8.2–50.4) | 41.6 (31.6–84.1) |
+| List item states | 7.2 (4.8–87.7) | 5.7 (5.1–76.7) | 5.9 (4.5–43.6) |
+| Skeleton transition | 69.8 (48.9–187.8) | 69.4 (55.6–95.2) | 72.2 (65.2–89.4) |
+
+Paired differences use runs from the same comparison round. Positive values mean the first named engine took longer.
+
+| Scenario | Unistyles − StyleSheet | Uniwind − StyleSheet | Uniwind − Unistyles |
+| --- | ---: | ---: | ---: |
+| Realtime data | 6.7 (-94.8–101.7) | -7.1 (-103.3–99.8) | -8.5 (-106.5–78.9) |
+| Realtime flash | 91.0 (-80.7–207.5) | 3.0 (-112.7–62.8) | -76.1 (-144.7–-32.0) |
+| User states | 11.1 (-2.5–21.1) | -1.0 (-8.4–9.3) | -12.2 (-26.1–11.8) |
+| Form validation | -2.4 (-55.9–20.5) | 9.6 (-60.6–69.6) | -2.9 (-11.2–75.9) |
+| List item states | -0.7 (-38.9–23.5) | -1.6 (-47.7–1.8) | -0.9 (-71.1–1.5) |
+| Skeleton transition | -5.4 (-117.8–37.3) | -1.1 (-114.5–36.0) | 1.8 (-30.0–33.8) |
+
+[Raw terminal reports, including warm-ups](docs/benchmark-results/android-emulator-2026-12-08.jsonl)
+
+The suite completed all 126 runs, including 18 warm-ups. Realtime flash was the only scenario in which one pair kept the same direction in all six rounds. Uniwind reached the last update's layout effect 32.0–144.7 ms sooner than Unistyles. All other pairwise ranges included zero. These are device-specific diagnostic observations from the emulator session.
+
+<!-- emulator-js-results:end -->
+
+#### Run the Android collector
+
+The Android collector exercises the six sustained styling workloads and writes JavaScript diagnostics. Round 0 is a warm-up. Rounds 1 through 6 cover all six engine orderings. Choose a new output path for each session.
 
 ```bash
 MAX_UPDATES=100 ./scripts/collect-android-benchmarks.sh \
   android/app/build/outputs/apk/release/app-release.apk \
   ./benchmark-reports.jsonl
+bun scripts/summarize-benchmarks.ts ./benchmark-reports.jsonl
 ```
 
-One screen uses this deep link shape.
-
-```text
-acme://user-states-benchmark?auto=1&maxUpdates=100
-```
-
-The same query works for `form-validation-benchmark`, `list-item-states-benchmark`, and `skeleton-transition-benchmark`. Paste frames per second and frame drops from the `stress-complete` lines into the comparison table under [Run a fair comparison](#run-a-fair-comparison). Do not treat `lastMs` on an auto run as a stress render. Auto mode calls `setEngine` inside `useAutoBench` and does not call `markStart`. `markStart` runs from the stress toggle and from the radio group.
+`lastMs` is the last measured update's time through React's layout effect. The legacy `fps` and `dropsPerMinute` keys describe JavaScript animation-frame callbacks. Use the native presentation tracks for displayed-frame metrics.
 
 ## Benchmarks
 
@@ -221,7 +262,7 @@ The animation engine screen has its own stress toggle. `MAX_UPDATES` there is 30
 | Frame drops per minute | A gap longer than 66.6 ms counts as one drop. The hook scales the drops in that 1 second window to a per-minute rate. |
 | Update count | Stress progress, shown as the current count out of `maxUpdates` (100 on the styling screens unless the link overrides it, 300 on the animation screen). |
 
-Realtime and realtime flash show render time. They do not run `useFrameRateMonitor`.
+Realtime and realtime flash show render time. They collect JavaScript frame diagnostics during automated replay.
 
 ## Run a fair comparison
 
@@ -255,24 +296,9 @@ The realtime screens call `useBinanceBtcTicker` at `wss://stream.binance.com:944
 
 ## Tech stack
 
-Versions below are the resolved entries in `bun.lock` on this branch after the SDK 57 merge. `main`'s previous README table still listed the SDK 56 pins. Those pins are out of date.
+Expo SDK 58 uses Expo 58.1.1, React 19.3.0 and React Native 0.88.1. `bun.lock` records the exact versions of native and styling dependencies. EAS builds use Node 24.14.1 and Bun 1.2.5.
 
-| Package | Version |
-| --- | --- |
-| [Expo SDK](https://docs.expo.dev/) | 57.0.24 |
-| [expo-router](https://docs.expo.dev/router/introduction/) | 57.0.22 |
-| [React](https://react.dev/) | 19.2.3 |
-| [React Native](https://reactnative.dev/) | 0.86.3 |
-| [react-native-unistyles](https://www.unistyl.es/) | 3.3.0 |
-| [Uniwind](https://uniwind.dev/) | 1.12.0 |
-| [react-native-ease](https://github.com/AppAndFlow/react-native-ease) | 0.8.0 |
-| [react-native-reanimated](https://docs.swmansion.com/react-native-reanimated/) | 4.5.1 |
-| [react-native-worklets](https://docs.swmansion.com/react-native-worklets/) | 0.10.1 |
-| [TypeScript](https://www.typescriptlang.org/) | 6.0.3 |
-
-The package manager is Bun 1.2.5 (`package.json` field `packageManager`, and `eas.json` field `build.base.bun`). EAS builds use Node 24.14.1.
-
-`babel.config.js` enables `react-native-unistyles/plugin` with `root` set to `src`. `metro.config.js` wraps the Expo config with `withUniwindConfig` and sets `cssEntryFile` to `./src/global.css`.
+`babel.config.js` enables the Unistyles Babel plugin for `src`. `metro.config.js` enables Uniwind with `src/global.css`.
 
 ## Contributing
 

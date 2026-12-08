@@ -1,0 +1,8 @@
+steps:
+  - launch: com.dzungsnowaxe.benchmarkstyling
+  - await: { visible: { text: Realtime scroll replay }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Realtime scroll replay }
+  - await: { visible: { text: Run fixed scroll }, timeout: 10000 }
+  - await: { idle: true }
+  - tap: { text: Run fixed scroll }

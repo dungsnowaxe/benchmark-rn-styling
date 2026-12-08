@@ -1,0 +1,10 @@
+steps:
+  - launch: com.dzungsnowaxe.benchmarkstyling
+  - await: { visible: { text: Static list benchmark }, timeout: 12000 }
+  - await: { idle: true }
+  - tap: { text: Static list benchmark }
+  - await: { visible: { text: Run fixed scroll }, timeout: 12000 }
+  - await: { idle: true }
+  - tap: { text: Run fixed scroll }
+  - await: { idle: true, stableFor: 1400, timeout: 18000 }
+  - tap: { text: Switch theme }

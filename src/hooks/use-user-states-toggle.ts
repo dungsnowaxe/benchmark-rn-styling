@@ -1,62 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import type { UserStateRow } from '../data/user-states-rows';
 import { makeUserStatesRows, toggleUserStates } from '../data/user-states-rows';
+import { useStressWorkload } from './use-stress-workload';
 
-interface UseUserStatesToggleConfig {
+interface Config {
   rowCount: number;
   updateInterval: number;
   updatePercentage: number;
   enabled: boolean;
+  engine: string;
   maxUpdates?: number;
 }
 
-export function useUserStatesToggle(config: UseUserStatesToggleConfig) {
-  const { rowCount, updateInterval, updatePercentage, enabled, maxUpdates = 1000 } = config;
+export function useUserStatesToggle(config: Config) {
+  const { rowCount, updateInterval, updatePercentage, enabled, engine, maxUpdates = 1000 } = config;
+  const initialRows = useMemo(() => makeUserStatesRows(rowCount), [rowCount]);
+  const updateRows = useCallback(
+    (rows: ReturnType<typeof makeUserStatesRows>, tick: number) =>
+      toggleUserStates(rows, updatePercentage, tick),
+    [updatePercentage],
+  );
+  const { rows, updateCount, startedAt } = useStressWorkload(
+    initialRows,
+    updateRows,
+    engine,
+    enabled,
+    updateInterval,
+    maxUpdates,
+  );
 
-  const [rows, setRows] = useState<UserStateRow[]>(() => makeUserStatesRows(rowCount));
-  const [updateCount, setUpdatesCount] = useState(0);
-  const seedRef = useRef(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    setRows(makeUserStatesRows(rowCount));
-    setUpdatesCount(0);
-    seedRef.current = 0;
-  }, [rowCount]);
-
-  useEffect(() => {
-    if (!enabled) {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      return;
-    }
-
-    // Fresh stress run whenever stress is (re)enabled.
-    setUpdatesCount(0);
-    seedRef.current = 0;
-
-    intervalRef.current = setInterval(() => {
-      seedRef.current++;
-      setRows((prev) => toggleUserStates(prev, updatePercentage, seedRef.current));
-      setUpdatesCount((c) => {
-        const next = c + 1;
-        if (next >= maxUpdates && intervalRef.current) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
-        }
-        return next;
-      });
-    }, updateInterval);
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
-    };
-  }, [enabled, updateInterval, updatePercentage, maxUpdates]);
-
-  return { rows, updateCount, maxUpdates };
+  return { rows, updateCount, startedAt, maxUpdates };
 }

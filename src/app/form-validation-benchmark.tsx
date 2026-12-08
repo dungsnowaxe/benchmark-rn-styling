@@ -40,7 +40,7 @@ const MetricsDisplay = memo(function MetricsDisplay({
       <RenderTimeLabel lastMs={lastMs} />
       <View className="flex-row items-center justify-between">
         <Text className="text-xs text-gray-600 dark:text-gray-300">
-          FPS: {fps} | Drops: {dropsPerMinute}/min
+          JS FPS: {fps} | JS gaps: {dropsPerMinute}/min
         </Text>
         <Pressable
           onPress={onToggleStress}
@@ -62,20 +62,35 @@ const MetricsDisplay = memo(function MetricsDisplay({
 });
 
 export default function FormValidationBenchmarkScreen() {
-  const { auto, maxUpdates, stressEnabled, setStressEnabled, engine, setEngine, onStressComplete } =
-    useAutoBench({ defaultMaxUpdates: 100 });
+  const {
+    auto,
+    runId,
+    maxUpdates,
+    stressEnabled,
+    setStressEnabled,
+    engine,
+    setEngine,
+    onStressComplete,
+  } = useAutoBench({ defaultMaxUpdates: 100 });
 
-  const { fields, updateCount } = useFormValidationToggle({
+  const { fields, updateCount, startedAt } = useFormValidationToggle({
     fieldCount: 50,
     updateInterval: 150,
     enabled: stressEnabled,
+    engine,
     maxUpdates,
   });
 
-  const { lastMs, markStart } = useRenderMeasurement(engine, updateCount);
+  const { lastMs, markStart, measuredUpdate } = useRenderMeasurement(
+    engine,
+    updateCount,
+    startedAt,
+  );
   const { fps, dropsPerMinute } = useFrameRateMonitor(stressEnabled);
 
   useBenchmarkReporter({
+    runId,
+    enabled: startedAt === measuredUpdate,
     benchmark: 'form-validation',
     engine,
     lastMs,
@@ -87,10 +102,10 @@ export default function FormValidationBenchmarkScreen() {
   });
 
   useEffect(() => {
-    if (auto && updateCount >= maxUpdates && maxUpdates > 0) {
+    if (auto && stressEnabled && updateCount >= maxUpdates && startedAt === measuredUpdate) {
       onStressComplete();
     }
-  }, [auto, updateCount, maxUpdates, onStressComplete]);
+  }, [auto, stressEnabled, updateCount, maxUpdates, startedAt, measuredUpdate, onStressComplete]);
 
   const renderItem = useCallback(
     ({ item }: { item: FormValidationRow }) => {
@@ -122,7 +137,6 @@ export default function FormValidationBenchmarkScreen() {
         maxUpdates={maxUpdates}
         stressEnabled={stressEnabled}
         onToggleStress={() => {
-          markStart();
           setStressEnabled((v) => !v);
         }}
       />

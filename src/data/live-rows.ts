@@ -52,15 +52,23 @@ export function makeLiveRows(count: number): LiveRow[] {
   return rows;
 }
 
-export function jitterRows(prev: LiveRow[]): LiveRow[] {
+export function jitterRows(prev: LiveRow[], random = Math.random): LiveRow[] {
   return prev.map((r) => {
-    const wiggle = 1 + (Math.random() - 0.5) * 0.004;
+    const wiggle = 1 + (random() - 0.5) * 0.004;
     const nextPrice = Math.max(0.01, r.price * wiggle);
-    const d = (Math.random() - 0.5) * 0.08;
+    const d = (random() - 0.5) * 0.08;
     return {
       ...r,
       price: nextPrice,
       changePct: r.changePct + d,
     };
+  });
+}
+
+export function replayLiveRows(previous: LiveRow[], tick: number): LiveRow[] {
+  let state = tick;
+  return jitterRows(previous, () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
   });
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 import {
@@ -8,20 +8,14 @@ import {
 } from '../benchmark/realtime-flash-row-views';
 import { EngineRadioGroup } from '../components/engine-radio-group';
 import { RenderTimeLabel } from '../components/render-time-label';
-import { useStylingEngine } from '../context/styling-engine-context';
 import type { LiveRow } from '../data/live-rows';
 import { useBinanceBtcTicker } from '../hooks/use-binance-btc-ticker';
-import { useMockLiveRows } from '../hooks/use-mock-live-rows';
-import { useRenderMeasurement } from '../hooks/use-render-measurement';
+import { useRealtimeBenchmark } from '../hooks/use-realtime-benchmark';
 
 export default function RealtimeFlashBenchmarkScreen() {
-  const { engine, setEngine } = useStylingEngine();
-  const tickMeasureRef = useRef<(() => void) | undefined>(undefined);
-  const { tick, rows } = useMockLiveRows(40, 280, () => tickMeasureRef.current?.());
-  const { lastMs, markStart } = useRenderMeasurement(engine, tick);
-  tickMeasureRef.current = markStart;
-
-  const { status, btcPrice } = useBinanceBtcTicker(true);
+  const { auto, engine, setEngine, rows, lastMs, markStart } =
+    useRealtimeBenchmark('realtime-flash');
+  const { status, btcPrice } = useBinanceBtcTicker(!auto);
 
   const rowsDisplay = useMemo(() => {
     if (btcPrice == null || rows.length === 0) return rows;
